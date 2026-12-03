@@ -20,12 +20,15 @@ jobs:
 
   container:
     strategy:
+      fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4.3.0
-      - run: mkdir -p config data
+      - run: |
+          mkdir -p config data
+          printf 'PUID=%s\nPGID=%s\n' "$(id -u)" "$(id -g)" >> "$GITHUB_ENV"
       - run: docker compose build
       - run: docker compose up -d --wait --wait-timeout 180
       - run: docker compose exec -T volarr /usr/local/bin/volarr-smoke
