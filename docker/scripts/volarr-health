@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+
+probe() {
+  curl --noproxy '*' --fail --silent --max-time 2 --output /dev/null \
+    "http://127.0.0.1:$2/apps/$1/$3"
+}
+
+check() {
+  status=0
+  for app in sonarr radarr prowlarr jellyfin soulseek; do
+    case "$app" in
+      sonarr) port=8989; endpoint=ping ;;
+      radarr) port=7878; endpoint=ping ;;
+      prowlarr) port=9696; endpoint=ping ;;
+      jellyfin) port=8096; endpoint=health ;;
+      soulseek) port=5030; endpoint=health ;;
+    esac
+    if probe "$app" "$port" "$endpoint"; then
+      printf '[volarr-health] %s OK\n' "$app"
+    else
+      printf '[volarr-health] %s indisponible\n' "$app" >&2
+      status=1
+    fi
+  done
+  return "$status"
+}
+
+if [ "${1:-}" = --wait ]; then
+  until check; do sleep 2; done
+else
+  check
+fi

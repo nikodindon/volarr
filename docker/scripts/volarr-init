@@ -1,0 +1,69 @@
+#!/bin/sh
+set -eu
+umask 077
+
+if [ "$(id -u)" = 0 ] || [ "$(id -g)" = 0 ] ||
+  [ "$(id -u)" != "$PUID" ] || [ "$(id -g)" != "$PGID" ]; then
+  printf '[volarr-init] UID/GID effectifs invalides ; utiliser PUID/PGID non-root.\n' >&2
+  exit 1
+fi
+for path in /config /data; do
+  if [ ! -w "$path" ]; then
+    printf '[volarr-init] %s doit être accessible en écriture à %s:%s.\n' "$path" "$PUID" "$PGID" >&2
+    exit 1
+  fi
+done
+mkdir -p /config/home /config/sonarr /config/radarr /config/prowlarr \
+  /config/jellyfin/config /config/slskd /data/downloads/torrents \
+  /data/downloads/soulseek/incomplete /data/media/movies /data/media/tv /data/media/music
+
+for app in sonarr radarr prowlarr; do
+  case "$app" in
+    sonarr) port=8989 ;;
+    radarr) port=7878 ;;
+    prowlarr) port=9696 ;;
+  esac
+  dest="/config/$app/config.xml"
+  if [ ! -e "$dest" ]; then
+    temp=$(mktemp "/config/$app/.config.XXXXXX")
+    key=$(openssl rand -hex 16)
+    cat > "$temp" <<EOF
+<Config>
+  <BindAddress>127.0.0.1</BindAddress>
+  <Port>$port</Port>
+  <UrlBase>/apps/$app</UrlBase>
+  <ApiKey>$key</ApiKey>
+  <AuthenticationMethod>Forms</AuthenticationMethod>
+  <AuthenticationRequired>Enabled</AuthenticationRequired>
+  <EnableSsl>False</EnableSsl>
+  <LaunchBrowser>False</LaunchBrowser>
+</Config>
+EOF
+    mv "$temp" "$dest"
+  fi
+done
+
+dest=/config/jellyfin/config/network.xml
+if [ ! -e "$dest" ]; then
+  temp=$(mktemp /config/jellyfin/config/.network.XXXXXX)
+  cat > "$temp" <<'EOF'
+<NetworkConfiguration>
+  <BaseUrl>/apps/jellyfin</BaseUrl>
+  <LocalNetworkAddresses><string>127.0.0.1</string></LocalNetworkAddresses>
+  <KnownProxies><string>127.0.0.1</string></KnownProxies>
+  <EnableUPnP>false</EnableUPnP>
+  <AutoDiscovery>false</AutoDiscovery>
+  <EnableIPv6>false</EnableIPv6>
+</NetworkConfiguration>
+EOF
+  mv "$temp" "$dest"
+fi
+
+for secret in web-password jwt-key; do
+  dest="/config/slskd/$secret"
+  if [ ! -e "$dest" ]; then
+    temp=$(mktemp "/config/slskd/.$secret.XXXXXX")
+    openssl rand -hex 32 > "$temp"
+    mv "$temp" "$dest"
+  fi
+done

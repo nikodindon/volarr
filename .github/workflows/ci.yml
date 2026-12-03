@@ -15,5 +15,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: docker build -f docker/Dockerfile -t volarr:ci .
+      - run: docker build --target foundation -f docker/Dockerfile -t volarr:ci .
       - run: docker run --rm volarr:ci
+
+  container:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4.3.0
+      - run: mkdir -p config data
+      - run: docker compose build
+      - run: docker compose up -d --wait --wait-timeout 180
+      - run: docker compose exec -T volarr /usr/local/bin/volarr-smoke
+      - if: always()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down

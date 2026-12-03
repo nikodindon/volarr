@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+etc=/rootfs/etc/s6-overlay
+rc=$etc/s6-rc.d
+bundle=$etc/user-bundles.d/user/contents.d
+bin=/rootfs/usr/local/bin
+mkdir -p "$bundle" "$rc/volarr-init/dependencies.d" "$rc/volarr-ready/dependencies.d"
+install -m 755 /build/volarr-* "$bin"
+printf 'oneshot\n' > "$rc/volarr-init/type"
+printf '/command/with-contenv /usr/local/bin/volarr-init\n' > "$rc/volarr-init/up"
+touch "$rc/volarr-init/dependencies.d/base"
+printf 'oneshot\n' > "$rc/volarr-ready/type"
+printf '/usr/local/bin/volarr-health --wait\n' > "$rc/volarr-ready/up"
+touch "$bundle/volarr-ready"
+
+for app in sonarr radarr prowlarr jellyfin slskd; do
+  mkdir -p "$rc/$app/dependencies.d" "$rc/$app-log"
+  touch "$rc/$app/dependencies.d/volarr-init" "$rc/volarr-ready/dependencies.d/$app"
+  printf 'longrun\n' > "$rc/$app/type"
+  printf 'longrun\n' > "$rc/$app-log/type"
+  printf '%s-log\n' "$app" > "$rc/$app/producer-for"
+  printf '%s\n' "$app" > "$rc/$app-log/consumer-for"
+  printf '%s-pipeline\n' "$app" > "$rc/$app-log/pipeline-name"
+  printf '#!/command/with-contenv sh\nexec 2>&1\nexec /usr/local/bin/volarr-app %s\n' "$app" > "$rc/$app/run"
+  printf '#!/bin/sh\nwhile IFS= read -r line; do printf "[%%s] %%s\\n" "%s" "$line"; done\n' "$app" > "$rc/$app-log/run"
+  chmod 755 "$rc/$app/run" "$rc/$app-log/run"
+  touch "$bundle/$app-pipeline"
+done

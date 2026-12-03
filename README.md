@@ -92,11 +92,17 @@ Aujourd'hui, une stack média self-hosted, c'est 5 containers, 5 ports, 5 interf
 
 ## 🚀 Installation (cible)
 
+### Développement actuel
+
+Créer `config` et `data` avec votre utilisateur (`mkdir -p config data`), copier `.env.example` vers `.env` et adapter `PUID`/`PGID` à `id -u` / `id -g`. Puis lancer `docker compose up -d --build --wait`.
+
+Le conteneur entier, supervision comprise, s’exécute sans root. Les cinq applications sont disponibles en interne ; l’accès au port 7000 arrive avec la phase 2. Soulseek reste déconnecté tant qu’un compte n’est pas configuré. Le test `docker compose exec -T volarr /usr/local/bin/volarr-smoke` contrôle les permissions, les sockets loopback, les hardlinks et le redémarrage après crash de chaque application. Voir [la décision de packaging](docs/decisions/0001-container-non-root.md).
+
 ```yaml
 # docker-compose.yml
 services:
   volarr:
-    image: ghcr.io/<ton-user>/volarr:latest
+    image: ghcr.io/nikodindon/volarr:0.1.0
     container_name: volarr
     restart: unless-stopped
     ports:
@@ -145,12 +151,12 @@ docker compose up -d
 - ✅ Rédiger `CONTRIBUTING.md` et le dossier `docs/decisions/` (ADR)
 
 ### 🔹 Phase 1 — Image Docker « all-in-one »
-- ⬜ Dockerfile multi-stage avec s6-overlay
-- ⬜ Installer Sonarr, Radarr, Prowlarr, Jellyfin, slskd (versions **épinglées** via `ARG`)
-- ⬜ Un service s6 par application, avec ordre de démarrage et health checks
-- ⬜ Gestion de `PUID` / `PGID` / `TZ` et des permissions sur `/config` et `/data`
-- ⬜ Chaque app configurée avec son `UrlBase` (`/apps/<nom>`) et bindée sur `127.0.0.1`
-- ⬜ Seul le port `7000` est exposé
+- ✅ Dockerfile multi-stage avec s6-overlay
+- ✅ Installer Sonarr, Radarr, Prowlarr, Jellyfin, slskd (versions **épinglées** via `ARG`)
+- ✅ Un service s6 par application, avec ordre de démarrage et health checks
+- ✅ Gestion de `PUID` / `PGID` / `TZ` et des permissions sur `/config` et `/data`
+- ✅ Chaque app configurée avec son `UrlBase` (`/apps/<nom>`) et bindée sur `127.0.0.1`
+- ✅ Seul le port `7000` est exposé
 - ⬜ Build multi-arch (`amd64`, `arm64`)
 - ✅ **Critère de sortie** : `docker compose up` → les 5 apps répondent en interne, redémarrage automatique en cas de crash
 
@@ -159,7 +165,7 @@ docker compose up -d
 - ⬜ Support WebSocket / SignalR (Sonarr, Radarr, Jellyfin)
 - ⬜ Gestion des headers (`X-Frame-Options`, CSP) pour pouvoir embarquer chaque app dans un `iframe`
 - ⬜ Page de statut `/health` globale
-- ✅ **Critère de sortie** : chaque app est utilisable via `http://localhost:7000/apps/<nom>`
+- ⬜ **Critère de sortie** : chaque app est utilisable via `http://localhost:7000/apps/<nom>`
 
 ### 🔹 Phase 3 — Backend Volarr (API + orchestrateur)
 - ⬜ API Fastify + schéma OpenAPI + validation (Zod)
@@ -169,7 +175,7 @@ docker compose up -d
 - ⬜ Flux **SSE** pour le temps réel (downloads, événements)
 - ⬜ Authentification Volarr (compte admin créé au premier lancement, sessions sécurisées)
 - ⬜ Tests unitaires + tests d'intégration (mocks des APIs)
-- ✅ **Critère de sortie** : `GET /api/status` retourne l'état réel des 5 services
+- ⬜ **Critère de sortie** : `GET /api/status` retourne l'état réel des 5 services
 
 ### 🔹 Phase 4 — Assistant de premier démarrage (auto-configuration)
 - ⬜ Wizard : création du compte admin, choix des dossiers, langue, thème
@@ -179,7 +185,7 @@ docker compose up -d
 - ⬜ Configuration de slskd (dossiers de téléchargement / partage, identifiants Soulseek saisis par l'utilisateur)
 - ⬜ Branchement du client de téléchargement
 - ⬜ Opération **idempotente** : relancer le wizard ne casse rien
-- ✅ **Critère de sortie** : de zéro à une stack fonctionnelle en moins de 5 minutes, sans ouvrir les UI natives
+- ⬜ **Critère de sortie** : de zéro à une stack fonctionnelle en moins de 5 minutes, sans ouvrir les UI natives
 
 ### 🔹 Phase 5 — Interface unifiée (cœur du projet)
 - ⬜ Design system : thème sombre / clair, typographie, composants, animations sobres
@@ -195,7 +201,7 @@ docker compose up -d
 - ⬜ **Indexeurs** : vue simplifiée de Prowlarr
 - ⬜ **Paramètres avancés** : accès aux UI natives via `iframe` (échappatoire pour tout ce que Volarr ne couvre pas encore)
 - ⬜ Responsive (desktop, tablette, mobile) + accessibilité de base (clavier, contraste)
-- ✅ **Critère de sortie** : on peut chercher, ajouter, télécharger et regarder un film sans quitter Volarr
+- ⬜ **Critère de sortie** : on peut chercher, ajouter, télécharger et regarder un film sans quitter Volarr
 
 ### 🔹 Phase 6 — Qualité de vie & intégrations
 - ⬜ Notifications (Discord, Telegram, Gotify, e-mail)

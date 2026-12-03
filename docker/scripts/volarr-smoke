@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+
+test "$(id -u)" != 0
+test "$(id -u)" = "${PUID:-1000}"
+test "$(id -g)" = "${PGID:-1000}"
+/usr/local/bin/volarr-health
+
+# Reject wildcard/non-loopback application TCP and UDP listeners (ignore Docker DNS).
+awk 'FNR > 1 && ($4 == "0A" || $4 == "07") && $2 !~ /^0100007F:/ && $2 !~ /^0B00007F:/ { print "Unexpected listener: " $2; bad=1 } END { exit bad }' \
+  /proc/net/tcp /proc/net/tcp6 /proc/net/udp /proc/net/udp6
+
+source=$(mktemp /data/downloads/.hardlink.XXXXXX)
+target="/data/media/$(basename "$source")"
+trap 'rm -f "$source" "$target"' EXIT HUP INT TERM
+ln "$source" "$target"
+test "$(stat -c %i "$source")" = "$(stat -c %i "$target")"
+printf '[smoke] UID/GID, loopback et hardlinks OK\n'
+
+for app in sonarr radarr prowlarr jellyfin slskd; do
+  service="/run/service/$app"
+  old=$(/command/s6-svstat -o pid "$service")
+  kill -KILL "$old"
+  attempt=0
+  while :; do
+    new=$(/command/s6-svstat -o pid "$service")
+    if [ "$new" != "$old" ] && [ "$new" != -1 ] && [ "$new" != 0 ] && /usr/local/bin/volarr-health; then
+      printf '[smoke] %s relancé automatiquement : %s -> %s\n' "$app" "$old" "$new"
+      break
+    fi
+    attempt=$((attempt + 1))
+    test "$attempt" -lt 60
+    sleep 2
+  done
+done

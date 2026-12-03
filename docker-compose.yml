@@ -1,0 +1,31 @@
+services:
+  volarr:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: volarr:0.1.0-dev
+    restart: unless-stopped
+    stop_grace_period: 30s
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Etc/UTC}
+      SLSKD_NO_CONNECT: ${SLSKD_NO_CONNECT:-true}
+    ports:
+      - "${VOLARR_BIND:-127.0.0.1}:7000:7000"
+    tmpfs:
+      - /run:exec,uid=${PUID:-1000},gid=${PGID:-1000},mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - type: bind
+        source: ${VOLARR_CONFIG:-./config}
+        target: /config
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${VOLARR_DATA:-./data}
+        target: /data
+        bind:
+          create_host_path: false

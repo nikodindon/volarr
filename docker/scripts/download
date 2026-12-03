@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+
+case "$TARGETARCH" in
+  amd64) arch=x64; overlay=x86_64 ;;
+  arm64) arch=arm64; overlay=aarch64 ;;
+  *) printf 'Architecture non prise en charge : %s\n' "$TARGETARCH" >&2; exit 1 ;;
+esac
+
+download() {
+  repo=$1 tag=$2 asset=$3
+  checksum=$(awk -v asset="$asset" '$2 == asset { print $1 }' /build/assets.sha256)
+  test -n "$checksum"
+  curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 \
+    "https://github.com/$repo/releases/download/$tag/$asset" -o "/tmp/$asset"
+  printf '%s  %s\n' "$checksum" "/tmp/$asset" | sha256sum --check
+}
+
+mkdir -p /rootfs/opt/volarr /rootfs/usr/local/bin /rootfs/data
+for a in noarch "$overlay"; do
+  asset="s6-overlay-$a.tar.xz"
+  download just-containers/s6-overlay "v$S6_VERSION" "$asset"
+  tar -xJpf "/tmp/$asset" -C /rootfs
+  rm "/tmp/$asset"
+done
+
+servarr() {
+  asset="$1.$2.$3.linux-$4$arch.tar.gz"
+  download "$1/$1" "v$3" "$asset"
+  tar -xzf "/tmp/$asset" -C /rootfs/opt/volarr
+  rm "/tmp/$asset"
+}
+servarr Sonarr main "$SONARR_VERSION" ''
+servarr Radarr master "$RADARR_VERSION" core-
+servarr Prowlarr master "$PROWLARR_VERSION" core-
+asset="slskd-$SLSKD_VERSION-linux-$arch.zip"
+download slskd/slskd "$SLSKD_VERSION" "$asset"
+unzip -q "/tmp/$asset" -d /rootfs/opt/volarr/slskd
+chmod +x /rootfs/opt/volarr/slskd/slskd
+rm "/tmp/$asset"

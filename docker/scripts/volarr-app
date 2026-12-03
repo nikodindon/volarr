@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+umask 077
+
+case "$1" in
+  sonarr) exec /opt/volarr/Sonarr/Sonarr -nobrowser -data=/config/sonarr ;;
+  radarr) exec /opt/volarr/Radarr/Radarr -nobrowser -data=/config/radarr ;;
+  prowlarr) exec /opt/volarr/Prowlarr/Prowlarr -nobrowser -data=/config/prowlarr ;;
+  jellyfin) exec /jellyfin/jellyfin ;;
+  slskd)
+    cd /opt/volarr/slskd
+    read -r SLSKD_PASSWORD < /config/slskd/web-password
+    read -r SLSKD_JWT_KEY < /config/slskd/jwt-key
+    export SLSKD_PASSWORD SLSKD_JWT_KEY
+    exec ./slskd --app-dir /config/slskd --http-ip-address 127.0.0.1 --no-https \
+      --url-base /apps/soulseek --slsk-listen-ip-address 127.0.0.1 \
+      --downloads /data/downloads/soulseek --incomplete /data/downloads/soulseek/incomplete
+    ;;
+  *) printf 'Service inconnu : %s\n' "$1" >&2; exit 1 ;;
+esac
